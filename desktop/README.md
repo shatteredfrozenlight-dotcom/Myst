@@ -28,7 +28,7 @@ myst
 
 Or run without installing: `./bin/myst` from the extracted folder. If `myst` isn't found after installing, add `~/.local/bin` to your PATH. To update, extract the newer download and run `./install.sh` again; your saved identity and channel are kept.
 
-The title bar shows the version ("Myst 0.4").
+The title bar shows the version ("Myst 0.9").
 
 **Voice to and from phones needs `ffmpeg`:** `sudo apt install ffmpeg` (Debian, Ubuntu, Mint) or `sudo dnf install ffmpeg`. Without it the app falls back to a built-in codec that only other Myst desktops can play. Chat and receipts never need ffmpeg. The bottom of the window shows which voice mode you are in.
 
@@ -81,7 +81,7 @@ Today it works over **the same network** (Wi-Fi or Ethernet, UDP port 47770, loc
 | Voice | AAC through ffmpeg, or built-in ADPCM (desktops only) | The newest build plays AAC only; it also contains an Opus encoder path that I could not confirm is used |
 | Invite | QR code and link | QR code and link; scanning needs the phone's camera app |
 
-**Known limit:** the Linux app plays AAC and ADPCM voice only. If a phone build ever sends Opus, the Linux app would skip it silently. The newest Android build can only play AAC itself, so Opus on the wire is unlikely, but I could not fully confirm what it sends. Opus on Linux is not built.
+**Voice:** the Linux app plays AAC, Opus and ADPCM voice. The Android app sends Opus on newer phones but labels it AAC; Linux recognises it from the data itself (needs ffmpeg).
 
 **Android features with no Linux equivalent yet:** voice-activated transmit (VOX), mapping a hardware button to push-to-talk, and the Wi-Fi Direct / Bluetooth transport toggles.
 
@@ -89,7 +89,7 @@ Today it works over **the same network** (Wi-Fi or Ethernet, UDP port 47770, loc
 
 - **"0 nearby":** both devices must be on the same network. A VPN can send discovery packets out the wrong interface, so turn it off. Guest networks and routers with "client isolation" block devices from seeing each other. Allow UDP 47770 in your firewall (`sudo ufw allow 47770/udp`). Then try **PEOPLE > CONNECT** with the phone's IP.
 - **No voice from or to a phone:** install `ffmpeg` (see above).
-- **No QR in INVITE:** you are running an old build; check the title bar for "Myst 0.4" or newer.
+- **No QR in INVITE:** you are running an old build; check the title bar for "Myst 0.9" or newer.
 - **Port already in use:** another copy of Myst is running.
 - **Can't close the window:** use QUIT or Ctrl+Q, or `pkill -f myst`.
 
@@ -118,7 +118,7 @@ The shared core, relay and desktop code have 167 automated tests (`tools/ci` has
 
 ## Not done yet
 
-- Opus voice, VOX and hardware-button push-to-talk on Linux
+- VOX and hardware-button push-to-talk on Linux
 - Bluetooth and Wi-Fi Aware/Direct transports
 - Testing on a real phone and a real network
 - Independent security review

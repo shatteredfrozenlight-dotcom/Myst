@@ -23,11 +23,25 @@ public final class FfmpegAac {
 
     private static volatile Boolean available;
 
+    /** ffmpeg to run: -Dmyst.ffmpeg=path, else <myst.home>/ffmpeg/ffmpeg(.exe) if it ships with the app, else the one on PATH. */
+    static String ffmpeg() {
+        String p = System.getProperty("myst.ffmpeg");
+        if (p != null && !p.isEmpty()) return p;
+        String home = System.getProperty("myst.home");
+        if (home != null) {
+            for (String n : new String[] {"ffmpeg.exe", "ffmpeg"}) {
+                java.nio.file.Path c = java.nio.file.Paths.get(home, "ffmpeg", n);
+                if (java.nio.file.Files.isRegularFile(c)) return c.toString();
+            }
+        }
+        return "ffmpeg";
+    }
+
     public static boolean available() {
         Boolean a = available;
         if (a == null) {
             try {
-                Process p = new ProcessBuilder("ffmpeg", "-hide_banner", "-version").redirectErrorStream(true).start();
+                Process p = new ProcessBuilder(ffmpeg(), "-hide_banner", "-version").redirectErrorStream(true).start();
                 p.getOutputStream().close();
                 p.getInputStream().readAllBytes();
                 available = a = p.waitFor(5, TimeUnit.SECONDS) && p.exitValue() == 0;
@@ -41,7 +55,7 @@ public final class FfmpegAac {
         private final Process proc; private final OutputStream stdin; private final Thread reader;
 
         public Encoder(Consumer<byte[]> onFrame) throws IOException {
-            proc = new ProcessBuilder("ffmpeg", "-hide_banner", "-loglevel", "error",
+            proc = new ProcessBuilder(ffmpeg(), "-hide_banner", "-loglevel", "error",
                 "-f", "s16le", "-ar", "16000", "-ac", "1", "-i", "pipe:0", "-c:a", "aac", "-profile:a", "aac_low", "-b:a", "24k",
                 "-f", "adts", "-flush_packets", "1", "pipe:1").redirectError(ProcessBuilder.Redirect.DISCARD).start();
             stdin = proc.getOutputStream();
@@ -84,7 +98,7 @@ public final class FfmpegAac {
         private final Process proc; private final OutputStream stdin; private final Thread reader;
 
         public Decoder(Consumer<byte[]> onPcm) throws IOException {
-            proc = new ProcessBuilder("ffmpeg", "-hide_banner", "-loglevel", "error", "-fflags", "nobuffer", "-flags", "low_delay",
+            proc = new ProcessBuilder(ffmpeg(), "-hide_banner", "-loglevel", "error", "-fflags", "nobuffer", "-flags", "low_delay",
                 "-probesize", "32", "-analyzeduration", "0", "-f", "aac", "-i", "pipe:0", "-f", "s16le", "-ar", "16000", "-ac", "1",
                 "pipe:1").redirectError(ProcessBuilder.Redirect.DISCARD).start();
             stdin = proc.getOutputStream();

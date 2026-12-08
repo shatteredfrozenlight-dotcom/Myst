@@ -21,7 +21,7 @@ if [ "${1:-}" = "--bundle" ]; then
   mkdir -p "$PKG/bin"
   cp tools/desktop/myst-launcher.sh "$PKG/bin/myst"; chmod +x "$PKG/bin/myst"
   cp tools/desktop/install.sh tools/desktop/myst.svg tools/desktop/README-linux.txt "$PKG/"; chmod +x "$PKG/install.sh"
-  tar -C "$DIST" -czf "$DIST/myst-linux-$ARCH.tar.gz" myst
+  chmod -R u+rwX,go+rX,go-w "$PKG"; tar -C "$DIST" -h --hard-dereference --owner=0 --group=0 --numeric-owner -czf "$DIST/myst-linux-$ARCH.tar.gz" myst
   rm -rf "$PKG"
   echo "built $DIST/myst-linux-$ARCH.tar.gz ($(du -h "$DIST/myst-linux-$ARCH.tar.gz" | cut -f1))"
 fi

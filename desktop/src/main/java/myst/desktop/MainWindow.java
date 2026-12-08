@@ -38,7 +38,7 @@ final class MainWindow extends JFrame {
     private final Timer ticker;
 
     MainWindow(MystSession session, DesktopRuntime runtime, String voiceMode) {
-        super("Myst 0.4");
+        super("Myst 0.9");
         this.s = session; this.runtime = runtime; this.voiceMode = voiceMode;
         setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
         addWindowListener(new WindowAdapter() { @Override public void windowClosing(WindowEvent e) { quit(); } });

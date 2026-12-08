@@ -96,7 +96,7 @@ public final class AudioIo implements Ports.Audio {
 
     @SuppressWarnings("unchecked")
     private void playLoop() {
-        PcmOut spk = null; FfmpegAac.Decoder dec = null;
+        PcmOut spk = null; FfmpegAac.Decoder dec = null; FfmpegOpus.Decoder opus = null;
         try {
             while (!shutdown) {
                 Object[] item = playQueue.poll(3, TimeUnit.SECONDS);
@@ -110,14 +110,20 @@ public final class AudioIo implements Ports.Audio {
                         byte[] pcm = new byte[s.length * 2];
                         for (int i = 0; i < s.length; i++) { pcm[2 * i] = (byte) s[i]; pcm[2 * i + 1] = (byte) (s[i] >> 8); }
                         spk.write(pcm, pcm.length);
-                    } else if (codec == VoicePacket.Codec.AAC_LC_16K_MONO && FfmpegAac.available()) {
-                        if (dec == null || !dec.alive()) { final PcmOut out = spk; dec = new FfmpegAac.Decoder(b -> out.write(b, b.length)); }
-                        dec.write(f);
+                    } else if (codec != null && codec != VoicePacket.Codec.ADPCM_16K_MONO && FfmpegAac.available()) {
+                        // The Android app sends Opus on newer phones but labels it AAC, so look at the bytes, not the label.
+                        if (codec == VoicePacket.Codec.OPUS_16K_MONO || FfmpegOpus.looksLikeOpus(f)) {
+                            if (opus == null || !opus.alive()) { final PcmOut out = spk; opus = new FfmpegOpus.Decoder(b -> out.write(b, b.length)); }
+                            opus.write(f);
+                        } else if (codec == VoicePacket.Codec.AAC_LC_16K_MONO) {
+                            if (dec == null || !dec.alive()) { final PcmOut out = spk; dec = new FfmpegAac.Decoder(b -> out.write(b, b.length)); }
+                            dec.write(f);
+                        }
                     }                                                       // other codecs: not understood, silently skipped
                 }
             }
         } catch (IOException | InterruptedException e) { /* device or helper gone: drop this audio */ }
-        finally { if (dec != null) dec.close(); if (spk != null) spk.close(); }
+        finally { if (dec != null) dec.close(); if (opus != null) opus.close(); if (spk != null) spk.close(); }
     }
 
     @Override public void shutdown() {
