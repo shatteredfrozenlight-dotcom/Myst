@@ -22,7 +22,7 @@ final class MainWindow extends JFrame {
     private final DesktopRuntime runtime;
     private final String voiceMode;
 
-    private final JLabel title = label("", 22, FG, false), sub = label("", 12, DIM, false), status = label(" ", 14, WARN, false), foot = label("SECURE AUDIO STREAM", 12, DIM, false);
+    private final JLabel title = label("", 22, FG, false), sub = label("", 12, DIM, false), status = label(" ", 14, WARN, false), foot = label("Heard once, never stored.", 12, DIM, false);
     private final PttButton ptt = new PttButton();
     private final JButton chatBtn = outlineButton("OPEN CHAT");
     private final JPanel center = new JPanel(new GridBagLayout());
@@ -40,7 +40,7 @@ final class MainWindow extends JFrame {
     private final Timer ticker;
 
     MainWindow(MystSession session, DesktopRuntime runtime, String voiceMode) {
-        super("Myst 1.0");
+        super("Myst 1.1");
         this.s = session; this.runtime = runtime; this.voiceMode = voiceMode;
         setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
         addWindowListener(new WindowAdapter() { @Override public void windowClosing(WindowEvent e) { quit(); } });
@@ -148,10 +148,7 @@ final class MainWindow extends JFrame {
         JLabel vm = label("<html>" + escape(voiceMode) + "</html>", 13, FG, false); vm.setAlignmentX(LEFT_ALIGNMENT); vm.setBorder(new EmptyBorder(6, 0, 6, 0)); p.add(vm);
         p.add(Box.createVerticalStrut(18));
         p.add(section("THIS COMPUTER"));
-        p.add(item("Panic Wipe", () -> {
-            if (JOptionPane.showConfirmDialog(this, "Erase your identity, channel key and all messages from this computer?\nThis cannot be undone.", "Panic wipe",
-                JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE) == JOptionPane.OK_OPTION) { s.panicWipe(); refresh(); }
-        }));
+        p.add(holdToWipe());
         p.add(item("Quit", this::quit));
         p.add(Box.createVerticalGlue());
         JLabel foot2 = label("Secure · Offline · Zero Logs", 12, DIM, false); foot2.setAlignmentX(LEFT_ALIGNMENT); p.add(foot2);
@@ -162,6 +159,18 @@ final class MainWindow extends JFrame {
         d.getRootPane().getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), "close");
         d.getRootPane().getActionMap().put("close", new AbstractAction() { public void actionPerformed(ActionEvent e) { d.dispose(); } });
         d.setVisible(true); d.requestFocus();
+    }
+
+    /** HOLD TO WIPE: has to be held for 1.5 seconds so it cannot be pressed by accident. */
+    private JComponent holdToWipe() {
+        JButton b = new JButton("HOLD TO WIPE"); b.setHorizontalAlignment(SwingConstants.LEFT); b.setContentAreaFilled(false); b.setOpaque(false); b.setFocusPainted(false); b.setFocusable(false);
+        b.setForeground(new Color(0xFF6B6B)); b.setFont(b.getFont().deriveFont(Font.BOLD, 15f));
+        b.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, new Color(0x262626)), new EmptyBorder(11, 0, 11, 0)));
+        b.setAlignmentX(LEFT_ALIGNMENT); b.setMaximumSize(new Dimension(Integer.MAX_VALUE, 46)); b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        Timer t = new Timer(1500, e -> { s.panicWipe(); b.setText("WIPED"); refresh(); });
+        t.setRepeats(false);
+        b.getModel().addChangeListener(e -> { if (b.getModel().isArmed() && b.getModel().isPressed()) { if (!t.isRunning()) t.start(); } else t.stop(); });
+        return b;
     }
 
     private JLabel section(String t) {
@@ -235,8 +244,8 @@ final class MainWindow extends JFrame {
         String bid = s.lastBurstId();
         MystSession.Delivery d = bid == null ? null : s.deliveryOf(bid);
         boolean live = talking || speaking;
-        foot.setText((live ? "◈ " : "") + (d != null && d.heard > 0 && !live ? "HEARD BY " + d.heard : "SECURE AUDIO STREAM"));
-        foot.setForeground(live ? GREEN : DIM);
+        foot.setText(d != null && d.heard > 0 && !live ? "Heard by " + d.heard : "Heard once, never stored.");
+        foot.setForeground(DIM);
 
         if (chatOpen) {
             msgList.removeAll();
@@ -307,11 +316,11 @@ final class MainWindow extends JFrame {
                 g.setColor(new Color(0x7C, 0xFC, 0x00, 28)); g.fillOval(cx - (int) (128 * k), cy - (int) (128 * k), (int) (256 * k), (int) (256 * k));
             }
             g.setColor(talking ? GREEN_DARK : new Color(0x2E2E2E)); g.fillOval(cx - d / 2, cy - d / 2, d, d);
-            String big = talking ? "TRANSMITTING" : "TAP & HOLD", small = talking ? "release to stop" : "to talk (or hold Space)";
-            g.setColor(talking ? GREEN : FG); g.setFont(getFont().deriveFont(Font.BOLD, (float) ((talking ? 21 : 25) * Math.max(0.7, k))));
+            String big = talking ? "TRANSMITTING" : "PUSH TO TALK", small = talking ? "" : "Hold & speak";
+            g.setColor(talking ? GREEN : FG); g.setFont(getFont().deriveFont(Font.BOLD, (float) ((talking ? 21 : 22) * Math.max(0.7, k))));
             FontMetrics fm = g.getFontMetrics(); g.drawString(big, cx - fm.stringWidth(big) / 2, cy + 2);
             boolean tiny = k < 0.7;
-            if (!tiny) { g.setColor(DIM); g.setFont(getFont().deriveFont(Font.PLAIN, 12f)); fm = g.getFontMetrics(); g.drawString(small, cx - fm.stringWidth(small) / 2, cy + (int) (26 * k)); }
+            if (!tiny && !small.isEmpty()) { g.setColor(DIM); g.setFont(getFont().deriveFont(Font.PLAIN, 12f)); fm = g.getFontMetrics(); g.drawString(small, cx - fm.stringWidth(small) / 2, cy + (int) (26 * k)); }
             g.dispose();
         }
     }

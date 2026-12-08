@@ -14,7 +14,7 @@ final class Dialogs {
     static void invite(Frame owner, String channel, String uri) {
         JDialog d = new JDialog(owner, "Invite to " + channel, true);
         JPanel p = new JPanel(new BorderLayout(0, 8)); p.setBorder(new EmptyBorder(14, 14, 14, 14)); p.setBackground(MainWindow.PANEL);
-        p.add(MainWindow.label("<html>Anyone with this link can read and talk on the channel.<br>Share it only in person or over a channel you trust.</html>", 12, MainWindow.FG, false), BorderLayout.NORTH);
+        p.add(MainWindow.label("<html>Anyone with this link can read and talk on the channel.<br>Share it only in person.</html>", 12, MainWindow.FG, false), BorderLayout.NORTH);
         JPanel mid = new JPanel(new BorderLayout(0, 8)); mid.setOpaque(false);
         try {
             JLabel qr = new JLabel(new ImageIcon(QrEncoder.toImage(QrEncoder.encode(uri), 5))); qr.setHorizontalAlignment(SwingConstants.CENTER);
@@ -35,7 +35,7 @@ final class Dialogs {
     static void join(Frame owner, MystSession s) {
         JDialog d = new JDialog(owner, "Join a channel", true);
         JPanel p = new JPanel(new BorderLayout(0, 8)); p.setBorder(new EmptyBorder(14, 14, 14, 14)); p.setBackground(MainWindow.PANEL);
-        p.add(MainWindow.label("Paste an invite link (myst://join/...)", 12, MainWindow.FG, false), BorderLayout.NORTH);
+        p.add(MainWindow.label("Join a channel: paste an invite link (myst://join/...)", 12, MainWindow.FG, false), BorderLayout.NORTH);
         JTextField f = new JTextField(44);
         JLabel err = MainWindow.label(" ", 11, Color.RED, false);
         JPanel mid = new JPanel(new BorderLayout()); mid.setOpaque(false); mid.add(f, BorderLayout.CENTER); mid.add(err, BorderLayout.SOUTH);
@@ -83,7 +83,7 @@ final class Dialogs {
             root.add(Box.createVerticalStrut(12));
             JCheckBox rc = new JCheckBox("Tell senders when I read or hear their messages (“received” is always sent)", s.sendReadReceipts());
             rc.setOpaque(false); rc.setForeground(MainWindow.FG); rc.addActionListener(e -> s.setSendReadReceipts(rc.isSelected()));
-            JCheckBox rl = new JCheckBox("Relay only: just pass other people's encrypted traffic along (no chat or talking)", s.relayMode());
+            JCheckBox rl = new JCheckBox("Relay only: just pass other people's encrypted traffic along to extend range. You can't chat or talk meanwhile.", s.relayMode());
             rl.setOpaque(false); rl.setForeground(MainWindow.FG); rl.addActionListener(e -> { s.setRelayMode(rl.isSelected()); if (rl.isSelected()) d.dispose(); });
             root.add(rc); root.add(rl);
             root.add(Box.createVerticalStrut(12));
@@ -103,7 +103,7 @@ final class Dialogs {
     }
 
     static void createChannel(Component owner, MystSession s) {
-        Object nm = JOptionPane.showInputDialog(owner, "Name for the new channel. You will own it, with a new key.\nThis leaves your current channel and clears its messages.", "Create new channel", JOptionPane.PLAIN_MESSAGE, null, null, "");
+        Object nm = JOptionPane.showInputDialog(owner, "Creating a new channel makes you the owner. You can invite others in person.\nThis leaves your current channel and clears its messages.", "Create new channel", JOptionPane.PLAIN_MESSAGE, null, null, "");
         if (nm != null && !s.createChannel(nm.toString())) JOptionPane.showMessageDialog(owner, "Enter a name between 1 and 64 characters.", "Myst", JOptionPane.WARNING_MESSAGE);
     }
 
