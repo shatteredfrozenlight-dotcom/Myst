@@ -1,0 +1,9 @@
+.gradle/
+build/
+local.properties
+*.iml
+.idea/
+*.apk
+*.aab
+tools/relay/myst-relay.jar
+tools/desktop/dist/

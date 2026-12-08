@@ -1,0 +1,18 @@
+# systemd unit: copy the jar to /opt/myst/, then `systemctl enable --now myst-relay`
+[Unit]
+Description=Myst relay (offline)
+After=network.target
+
+[Service]
+ExecStart=/usr/bin/java -Xmx64m -jar /opt/myst/myst-relay.jar
+# Optional internet bridge to a second relay (same key on both):
+# ExecStart=/usr/bin/java -Xmx64m -jar /opt/myst/myst-relay.jar --bridge other.example.org:47771 --bridge-key-file /etc/myst/bridge.key
+DynamicUser=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+Restart=always
+
+[Install]
+WantedBy=multi-user.target
