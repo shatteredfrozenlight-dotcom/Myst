@@ -78,11 +78,7 @@ final class Dialogs {
                 root.add(leave);
             }
             JButton create = MainWindow.button("CREATE NEW CHANNEL"); create.setAlignmentX(Component.LEFT_ALIGNMENT);
-            create.addActionListener(e -> {
-                Object nm = JOptionPane.showInputDialog(d, "Name for the new channel. You will own it, with a new key.\nThis leaves your current channel and clears its messages.", "Create new channel", JOptionPane.PLAIN_MESSAGE, null, null, "");
-                if (nm != null && !s.createChannel(nm.toString())) JOptionPane.showMessageDialog(d, "Enter a name between 1 and 64 characters.", "Myst", JOptionPane.WARNING_MESSAGE);
-                else if (nm != null) rebuild[0].run();
-            });
+            create.addActionListener(e -> { createChannel(d, s); rebuild[0].run(); });
             root.add(Box.createVerticalStrut(8)); root.add(create);
             root.add(Box.createVerticalStrut(12));
             JCheckBox rc = new JCheckBox("Tell senders when I read or hear their messages (“received” is always sent)", s.sendReadReceipts());
@@ -104,6 +100,11 @@ final class Dialogs {
         d.setContentPane(root); // before the first rebuild: pack() sizes the dialog to its content pane, and an empty one packs to 1x1
         rebuild[0].run();
         escapeCloses(d); d.setLocationRelativeTo(owner); d.setVisible(true);
+    }
+
+    static void createChannel(Component owner, MystSession s) {
+        Object nm = JOptionPane.showInputDialog(owner, "Name for the new channel. You will own it, with a new key.\nThis leaves your current channel and clears its messages.", "Create new channel", JOptionPane.PLAIN_MESSAGE, null, null, "");
+        if (nm != null && !s.createChannel(nm.toString())) JOptionPane.showMessageDialog(owner, "Enter a name between 1 and 64 characters.", "Myst", JOptionPane.WARNING_MESSAGE);
     }
 
     /** Esc closes any dialog. */

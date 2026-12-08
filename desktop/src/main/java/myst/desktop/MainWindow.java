@@ -12,18 +12,19 @@ import myst.core.FloorControl;
 import myst.crypto.MystIdentity;
 import myst.session.MystSession;
 
-/** Push-to-talk is the main screen; chat slides open from the bottom. */
+/** Push-to-talk is the main screen; chat slides open from the bottom; everything else lives in the side drawer (like the Android app). */
 final class MainWindow extends JFrame {
-    static final Color BG = new Color(0x0B0B0B), PANEL = new Color(0x141414), FG = new Color(0xEDEDED), DIM = new Color(0x8A8A8A),
-        GREEN = new Color(0x7CFC00), RED = new Color(0xB00020), WARN = new Color(0xFFD54F), BTN = new Color(0x2A2A2A);
+    static final Color BG = new Color(0x0A0A0A), PANEL = new Color(0x161616), FG = new Color(0xEDEDED), DIM = new Color(0x9A9A9A),
+        GREEN = new Color(0x7CFC00), GREEN_DARK = new Color(0x183A0E), RED = new Color(0xB00020), WARN = new Color(0xFFD54F), BTN = new Color(0x262626), LINE = new Color(0x3A3A3A);
+    static final Font MONO = new Font(Font.MONOSPACED, Font.PLAIN, 12);
 
     private final MystSession s;
     private final DesktopRuntime runtime;
     private final String voiceMode;
 
-    private final JLabel title = label("", 16, FG, true), sub = label("", 11, DIM, false), sub2 = label("", 11, DIM, false), status = label(" ", 14, WARN, false), foot = label("Heard once, never stored.", 12, DIM, false);
+    private final JLabel title = label("", 22, FG, false), sub = label("", 12, DIM, false), status = label(" ", 14, WARN, false), foot = label("SECURE AUDIO STREAM", 12, DIM, false);
     private final PttButton ptt = new PttButton();
-    private final JButton quitBtn = button("QUIT"), chatBtn = button("CHAT"), inviteBtn = button("INVITE"), joinBtn = button("JOIN"), peopleBtn = button("PEOPLE"), wipeBtn = button("WIPE");
+    private final JButton chatBtn = outlineButton("OPEN CHAT");
     private final JPanel center = new JPanel(new GridBagLayout());
     private final JPanel chat = new JPanel(new BorderLayout());
     private final JPanel msgList = new JPanel();
@@ -32,34 +33,37 @@ final class MainWindow extends JFrame {
     private final JLabel chatNote = label(" ", 11, WARN, false);
     private final JPanel relayPanel = new JPanel();
     private final JLabel relayInfo = label("", 14, GREEN, false);
+    private JDialog drawer;
     private boolean chatOpen, talking, spaceDown;
     private String problem = "";
     private volatile boolean refreshQueued;
     private final Timer ticker;
 
     MainWindow(MystSession session, DesktopRuntime runtime, String voiceMode) {
-        super("Myst 0.9");
+        super("Myst 1.0");
         this.s = session; this.runtime = runtime; this.voiceMode = voiceMode;
         setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
         addWindowListener(new WindowAdapter() { @Override public void windowClosing(WindowEvent e) { quit(); } });
         getContentPane().setBackground(BG);
         setLayout(new BorderLayout());
-        setMinimumSize(new Dimension(420, 560));
+        setMinimumSize(new Dimension(380, 560));
         // Fit the screen: on a 768-pixel-high laptop a 760-pixel window pushes the title bar (and its close button) off the top.
         Rectangle area = usableScreen();
-        setSize(Math.min(480, area.width), Math.min(760, area.height - 40));
+        setSize(Math.min(430, area.width), Math.min(780, area.height - 40));
 
-        JPanel head = new JPanel(new BorderLayout()); head.setOpaque(false); head.setBorder(new EmptyBorder(14, 18, 6, 12));
-        JPanel names = new JPanel(); names.setOpaque(false); names.setLayout(new BoxLayout(names, BoxLayout.Y_AXIS)); names.add(title); names.add(sub); names.add(sub2);
-        JPanel hb = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 0)); hb.setOpaque(false); hb.add(peopleBtn); hb.add(inviteBtn); hb.add(joinBtn);
-        head.add(names, BorderLayout.CENTER); head.add(hb, BorderLayout.EAST);
+        sub.setFont(MONO);
+        JPanel head = new JPanel(new BorderLayout(14, 0)); head.setOpaque(false); head.setBorder(new EmptyBorder(18, 18, 6, 16));
+        Hamburger burger = new Hamburger(); burger.addMouseListener(new MouseAdapter() { @Override public void mouseClicked(MouseEvent e) { openDrawer(); } });
+        JPanel names = new JPanel(); names.setOpaque(false); names.setLayout(new BoxLayout(names, BoxLayout.Y_AXIS)); names.add(title); names.add(Box.createVerticalStrut(2)); names.add(sub);
+        JPanel bw = new JPanel(new GridBagLayout()); bw.setOpaque(false); bw.add(burger);
+        head.add(bw, BorderLayout.WEST); head.add(names, BorderLayout.CENTER);
         add(head, BorderLayout.NORTH);
 
         // centre: status, big button, footer
         center.setOpaque(false);
         JPanel col = new JPanel(); col.setOpaque(false); col.setLayout(new BoxLayout(col, BoxLayout.Y_AXIS));
         for (JComponent c : new JComponent[] {status, ptt, foot}) c.setAlignmentX(CENTER_ALIGNMENT);
-        col.add(status); col.add(Box.createVerticalStrut(18)); col.add(ptt); col.add(Box.createVerticalStrut(18)); col.add(foot);
+        col.add(status); col.add(Box.createVerticalStrut(10)); col.add(ptt); col.add(Box.createVerticalStrut(6)); col.add(foot);
         center.add(col);
         relayPanel.setOpaque(false); relayPanel.setLayout(new BoxLayout(relayPanel, BoxLayout.Y_AXIS)); relayPanel.setVisible(false);
         JLabel rt = label("RELAY MODE", 24, FG, true); rt.setAlignmentX(CENTER_ALIGNMENT); relayInfo.setAlignmentX(CENTER_ALIGNMENT);
@@ -70,35 +74,33 @@ final class MainWindow extends JFrame {
         center.add(relayPanel);
         add(center, BorderLayout.CENTER);
 
-        // bottom: chat drawer + bar
+        // bottom: chat sheet + OPEN CHAT
         msgList.setLayout(new BoxLayout(msgList, BoxLayout.Y_AXIS)); msgList.setBackground(PANEL);
-        msgScroll.setBorder(null); msgScroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER); msgScroll.getViewport().setBackground(PANEL); msgScroll.setPreferredSize(new Dimension(100, 220));
-        JLabel rule = label("Messages vanish 30 seconds after you read them, and at 15 minutes at the latest.", 11, DIM, false);
-        rule.setBorder(new EmptyBorder(6, 12, 4, 12));
-        JPanel send = new JPanel(new BorderLayout(8, 0)); send.setOpaque(false); send.setBorder(new EmptyBorder(6, 12, 10, 12));
+        msgScroll.setBorder(null); msgScroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER); msgScroll.getViewport().setBackground(PANEL); msgScroll.setPreferredSize(new Dimension(100, 240));
+        JLabel rule = label("<html>Messages vanish 30 seconds after you read them, and at 15 minutes at the latest.</html>", 11, DIM, false);
+        rule.setFont(MONO.deriveFont(11f)); rule.setBorder(new EmptyBorder(2, 16, 8, 16));
+        JPanel handle = new JPanel() {
+            @Override protected void paintComponent(Graphics g) { super.paintComponent(g); g.setColor(LINE); g.fillRoundRect(getWidth() / 2 - 20, 8, 40, 4, 4, 4); }
+        };
+        handle.setBackground(PANEL); handle.setPreferredSize(new Dimension(100, 20));
+        JPanel send = new JPanel(new BorderLayout(10, 0)); send.setOpaque(false); send.setBorder(new EmptyBorder(8, 16, 14, 16));
         JButton sendBtn = button("Send");
-        input.setBackground(BTN); input.setForeground(FG); input.setCaretColor(FG); input.setBorder(new EmptyBorder(8, 10, 8, 10));
+        input.setBackground(BTN); input.setForeground(FG); input.setCaretColor(FG); input.setBorder(new EmptyBorder(10, 12, 10, 12));
         send.add(input, BorderLayout.CENTER); send.add(sendBtn, BorderLayout.EAST);
         JPanel top = new JPanel(new BorderLayout()); top.setOpaque(false); top.add(rule, BorderLayout.NORTH); top.add(chatNote, BorderLayout.SOUTH);
-        chat.setBackground(PANEL); chat.add(top, BorderLayout.NORTH); chat.add(msgScroll, BorderLayout.CENTER); chat.add(send, BorderLayout.SOUTH); chat.setVisible(false);
+        JPanel sheetTop = new JPanel(new BorderLayout()); sheetTop.setOpaque(false); sheetTop.add(handle, BorderLayout.NORTH); sheetTop.add(top, BorderLayout.CENTER);
+        chat.setBackground(PANEL); chat.setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, LINE));
+        chat.add(sheetTop, BorderLayout.NORTH); chat.add(msgScroll, BorderLayout.CENTER); chat.add(send, BorderLayout.SOUTH); chat.setVisible(false);
 
-        JPanel bar = new JPanel(new BorderLayout()); bar.setOpaque(false); bar.setBorder(new EmptyBorder(8, 14, 12, 14));
-        bar.add(chatBtn, BorderLayout.WEST); bar.add(quitBtn, BorderLayout.CENTER); bar.add(wipeBtn, BorderLayout.EAST);
+        JPanel bar = new JPanel(new BorderLayout()); bar.setOpaque(false); bar.setBorder(new EmptyBorder(8, 16, 16, 16));
+        bar.add(chatBtn, BorderLayout.CENTER);
         JPanel south = new JPanel(new BorderLayout()); south.setBackground(BG); south.add(chat, BorderLayout.CENTER); south.add(bar, BorderLayout.SOUTH);
         add(south, BorderLayout.SOUTH);
 
         // actions
-        chatBtn.addActionListener(e -> { chatOpen = !chatOpen; chat.setVisible(chatOpen); if (chatOpen) input.requestFocusInWindow(); refresh(); revalidate(); });
-        quitBtn.addActionListener(e -> quit());
+        chatBtn.addActionListener(e -> { chatOpen = !chatOpen; chat.setVisible(chatOpen); ptt.compact(chatOpen); if (chatOpen) input.requestFocusInWindow(); refresh(); revalidate(); });
         sendBtn.addActionListener(e -> sendChat());
         input.addActionListener(e -> sendChat());
-        inviteBtn.addActionListener(e -> Dialogs.invite(this, s.channelName(), s.inviteUri()));
-        joinBtn.addActionListener(e -> Dialogs.join(this, s));
-        peopleBtn.addActionListener(e -> Dialogs.people(this, s, runtime::addDevice));
-        wipeBtn.addActionListener(e -> {
-            if (JOptionPane.showConfirmDialog(this, "Erase your identity, channel key and all messages from this computer?\nThis cannot be undone.", "Panic wipe",
-                JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE) == JOptionPane.OK_OPTION) { s.panicWipe(); refresh(); }
-        });
 
         // push to talk: mouse hold or Space (when not typing)
         ptt.addMouseListener(new MouseAdapter() {
@@ -113,6 +115,8 @@ final class MainWindow extends JFrame {
         rp.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke(KeyEvent.VK_SPACE, 0, true), "talk-up");
         rp.getActionMap().put("talk-down", new AbstractAction() { public void actionPerformed(ActionEvent e) { if (!spaceDown && !(getFocusOwner() instanceof javax.swing.text.JTextComponent)) { spaceDown = true; beginTalk(); } } });
         rp.getActionMap().put("talk-up", new AbstractAction() { public void actionPerformed(ActionEvent e) { if (spaceDown) { spaceDown = false; endTalk(); } } });
+        rp.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke(KeyEvent.VK_M, menuMask), "menu");
+        rp.getActionMap().put("menu", new AbstractAction() { public void actionPerformed(ActionEvent e) { openDrawer(); } });
 
         s.setOnChange(this::queueRefresh);
         ticker = new Timer(500, e -> refresh());
@@ -122,6 +126,55 @@ final class MainWindow extends JFrame {
         // Never let the title bar start off-screen.
         Point at = getLocation(); Rectangle a = usableScreen();
         setLocation(Math.max(a.x, at.x), Math.max(a.y, at.y));
+    }
+
+    /** The side drawer: same sections as the Android app's menu. Only things the desktop can really do are listed. */
+    void openDrawer() {
+        if (drawer != null && drawer.isShowing()) return;
+        JDialog d = new JDialog(this); d.setUndecorated(true); drawer = d;
+        JPanel p = new JPanel(); p.setLayout(new BoxLayout(p, BoxLayout.Y_AXIS)); p.setBackground(PANEL); p.setBorder(new EmptyBorder(26, 22, 14, 22));
+        JLabel app = label("MYST", 26, FG, true); app.setAlignmentX(LEFT_ALIGNMENT);
+        JLabel id = label("ID: " + MystIdentity.pretty(s.fingerprint()).substring(0, 19), 11, DIM, false); id.setFont(MONO.deriveFont(11f)); id.setAlignmentX(LEFT_ALIGNMENT);
+        p.add(app); p.add(Box.createVerticalStrut(4)); p.add(id); p.add(Box.createVerticalStrut(22));
+        p.add(section("CHANNEL"));
+        int req = s.joinRequests().size();
+        p.add(item(req > 0 ? "People & Members  (" + req + " waiting)" : "People & Members", () -> Dialogs.people(this, s, runtime::addDevice)));
+        p.add(item("Invite to Channel", () -> Dialogs.invite(this, s.channelName(), s.inviteUri())));
+        p.add(item("Create New Channel", () -> Dialogs.createChannel(this, s)));
+        p.add(item("Join Channel", () -> Dialogs.join(this, s)));
+        p.add(item(s.relayMode() ? "Stop Relay Mode" : "Relay Mode (pass traffic along only)", () -> s.setRelayMode(!s.relayMode())));
+        p.add(Box.createVerticalStrut(18));
+        p.add(section("VOICE"));
+        JLabel vm = label("<html>" + escape(voiceMode) + "</html>", 13, FG, false); vm.setAlignmentX(LEFT_ALIGNMENT); vm.setBorder(new EmptyBorder(6, 0, 6, 0)); p.add(vm);
+        p.add(Box.createVerticalStrut(18));
+        p.add(section("THIS COMPUTER"));
+        p.add(item("Panic Wipe", () -> {
+            if (JOptionPane.showConfirmDialog(this, "Erase your identity, channel key and all messages from this computer?\nThis cannot be undone.", "Panic wipe",
+                JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE) == JOptionPane.OK_OPTION) { s.panicWipe(); refresh(); }
+        }));
+        p.add(item("Quit", this::quit));
+        p.add(Box.createVerticalGlue());
+        JLabel foot2 = label("Secure · Offline · Zero Logs", 12, DIM, false); foot2.setAlignmentX(LEFT_ALIGNMENT); p.add(foot2);
+        d.setContentPane(p);
+        d.setSize(Math.min(300, getWidth() - 60), getHeight() - (getInsets().top));
+        Point o = getLocationOnScreen(); d.setLocation(o.x, o.y + getInsets().top);
+        d.addWindowFocusListener(new WindowAdapter() { @Override public void windowLostFocus(WindowEvent e) { d.dispose(); } });
+        d.getRootPane().getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), "close");
+        d.getRootPane().getActionMap().put("close", new AbstractAction() { public void actionPerformed(ActionEvent e) { d.dispose(); } });
+        d.setVisible(true); d.requestFocus();
+    }
+
+    private JLabel section(String t) {
+        JLabel l = label(t, 12, DIM, true); l.setAlignmentX(LEFT_ALIGNMENT); l.setBorder(new EmptyBorder(0, 0, 6, 0)); return l;
+    }
+
+    private JComponent item(String text, Runnable action) {
+        JButton b = new JButton(text); b.setHorizontalAlignment(SwingConstants.LEFT); b.setContentAreaFilled(false); b.setOpaque(false); b.setFocusPainted(false); b.setFocusable(false);
+        b.setForeground(FG); b.setFont(b.getFont().deriveFont(Font.PLAIN, 15f));
+        b.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, new Color(0x262626)), new EmptyBorder(11, 0, 11, 0)));
+        b.setAlignmentX(LEFT_ALIGNMENT); b.setMaximumSize(new Dimension(Integer.MAX_VALUE, 46)); b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        b.addActionListener(e -> { if (drawer != null) drawer.dispose(); SwingUtilities.invokeLater(action); });
+        return b;
     }
 
     private static Rectangle usableScreen() {
@@ -169,13 +222,11 @@ final class MainWindow extends JFrame {
     void refresh() {
         boolean relay = s.relayMode();
         title.setText(s.channelName());
-        sub.setText("ID " + MystIdentity.pretty(s.fingerprint()).substring(0, 19) + "  ·  " + s.nearby() + " nearby");
-        sub2.setText("LAN  ·  voice: " + voiceMode);
+        sub.setText("ID " + MystIdentity.pretty(s.fingerprint()).substring(0, 19) + " · " + s.nearby() + " nearby · LAN");
         center.getComponent(0).setVisible(!relay); relayPanel.setVisible(relay);
-        chatBtn.setEnabled(!relay); inviteBtn.setEnabled(!relay);
+        chatBtn.setEnabled(!relay);
         int unread = 0; for (EphemeralMessageStore.Message m : s.store.snapshot()) if (m.from.equals("someone")) unread++;
-        chatBtn.setText(chatOpen ? "CLOSE CHAT" : unread > 0 ? "CHAT  (" + unread + ")" : "CHAT");
-        peopleBtn.setText(s.joinRequests().isEmpty() ? "PEOPLE" : "PEOPLE (" + s.joinRequests().size() + ")");
+        chatBtn.setText(chatOpen ? "CLOSE CHAT" : unread > 0 ? "OPEN CHAT  (" + unread + ")" : "OPEN CHAT");
         if (relay) { chatOpen = false; chat.setVisible(false); msgList.removeAll(); relayInfo.setText(s.nearby() + " nearby  ·  " + runtime.relayedCount() + " passed on"); return; }
 
         boolean speaking = s.floor.state().kind == FloorControl.Kind.RECEIVING;
@@ -183,7 +234,9 @@ final class MainWindow extends JFrame {
         status.setForeground(speaking ? GREEN : WARN);
         String bid = s.lastBurstId();
         MystSession.Delivery d = bid == null ? null : s.deliveryOf(bid);
-        foot.setText(d != null && d.heard > 0 ? "Heard by " + d.heard : "Heard once, never stored.");
+        boolean live = talking || speaking;
+        foot.setText((live ? "◈ " : "") + (d != null && d.heard > 0 && !live ? "HEARD BY " + d.heard : "SECURE AUDIO STREAM"));
+        foot.setForeground(live ? GREEN : DIM);
 
         if (chatOpen) {
             msgList.removeAll();
@@ -193,10 +246,13 @@ final class MainWindow extends JFrame {
                 s.markRead(m.id);                                           // on screen = read
                 long left = s.store.msUntilDeleted(m.id);
                 MystSession.Delivery dl = m.from.equals("me") ? s.deliveryOf(m.id) : null;
-                String ticks = dl == null ? "" : dl.read > 0 ? "   ✓✓ read " + dl.read : dl.received > 0 ? "   ✓✓ received " + dl.received : "   ✓ sent";
-                String text = m.from + ": " + m.text + ticks + (left >= 0 ? "   (" + (left + 999) / 1000 + "s)" : "");
-                JLabel l = label("<html><div style='width:340px'>" + escape(text) + "</div></html>", 13, m.from.equals("me") ? FG : GREEN, false);
-                l.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 13)); l.setBorder(new EmptyBorder(3, 12, 3, 12));
+                String ticks = dl == null ? "" : dl.read > 0 ? "✓✓ read" : dl.received > 0 ? "✓✓ received" : "✓ sent";
+                String timer = left >= 0 ? ((left + 999) / 1000 + "s") : "";
+                String meta = (ticks.isEmpty() || timer.isEmpty()) ? ticks + timer : ticks + " · " + timer;
+                String col = m.from.equals("me") ? "#EDEDED" : "#7CFC00";
+                JLabel l = label("<html><div style='width:340px'><span style='color:" + col + "'>" + escape(m.from + ": " + m.text) + "</span> <span style='color:#9A9A9A;font-size:9px'>"
+                    + (meta.isEmpty() ? "" : "&nbsp;" + escape(meta)) + "</span></div></html>", 14, FG, false);
+                l.setFont(MONO.deriveFont(14f)); l.setBorder(new EmptyBorder(4, 16, 4, 16));
                 msgList.add(l);
             }
             msgList.revalidate(); msgList.repaint();
@@ -215,21 +271,47 @@ final class MainWindow extends JFrame {
         b.setContentAreaFilled(true); b.setOpaque(true); return b;
     }
 
-    /** The big round hold-to-talk button. */
+    /** A flat button with a thin outline, like OPEN CHAT on the phone. */
+    static JButton outlineButton(String t) {
+        JButton b = new JButton(t); b.setForeground(FG); b.setFont(b.getFont().deriveFont(Font.BOLD, 14f)); b.setFocusPainted(false); b.setFocusable(false);
+        b.setContentAreaFilled(false); b.setOpaque(false);
+        b.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(LINE, 1, true), new EmptyBorder(14, 14, 14, 14)));
+        b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        return b;
+    }
+
+    /** Three bars, the drawer button. */
+    private static final class Hamburger extends JComponent {
+        Hamburger() { setPreferredSize(new Dimension(30, 24)); setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR)); setToolTipText("Menu (Ctrl+M)"); }
+        @Override protected void paintComponent(Graphics g0) {
+            Graphics2D g = (Graphics2D) g0.create(); g.setColor(FG);
+            for (int i = 0; i < 3; i++) g.fillRoundRect(2, 3 + i * 8, 26, 3, 3, 3);
+            g.dispose();
+        }
+    }
+
+    /** The big round tap-and-hold button. Green with rings while transmitting. */
     private static final class PttButton extends JComponent {
         private boolean talking;
-        PttButton() { setPreferredSize(new Dimension(240, 240)); setMaximumSize(new Dimension(240, 240)); setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR)); }
+        PttButton() { setPreferredSize(new Dimension(300, 300)); setMaximumSize(new Dimension(300, 300)); setMinimumSize(new Dimension(150, 150)); setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR)); }
         void setTalking(boolean t) { talking = t; repaint(); }
+        void compact(boolean c) { int n = c ? 170 : 300; setPreferredSize(new Dimension(n, n)); setMaximumSize(new Dimension(n, n)); revalidate(); }
         @Override protected void paintComponent(Graphics g0) {
             Graphics2D g = (Graphics2D) g0.create();
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-            g.setColor(talking ? RED : BTN); g.fillOval(4, 4, getWidth() - 8, getHeight() - 8);
-            g.setColor(FG); g.setFont(getFont().deriveFont(Font.BOLD, 20f));
-            String t = talking ? "TALKING" : "HOLD TO TALK";
-            FontMetrics fm = g.getFontMetrics();
-            g.drawString(t, (getWidth() - fm.stringWidth(t)) / 2, getHeight() / 2 + fm.getAscent() / 2 - 4);
-            if (!talking) { g.setColor(DIM); g.setFont(getFont().deriveFont(Font.PLAIN, 11f)); String h = "or hold Space"; g.drawString(h, (getWidth() - g.getFontMetrics().stringWidth(h)) / 2, getHeight() / 2 + 28); }
+            int w = getWidth(), h = getHeight(), cx = w / 2, cy = h / 2;
+            double k = Math.min(w, h) / 300.0; int d = (int) (230 * k);
+            if (talking) {
+                g.setColor(new Color(0x7C, 0xFC, 0x00, 18)); g.fillOval(cx - (int) (144 * k), cy - (int) (144 * k), (int) (288 * k), (int) (288 * k));
+                g.setColor(new Color(0x7C, 0xFC, 0x00, 28)); g.fillOval(cx - (int) (128 * k), cy - (int) (128 * k), (int) (256 * k), (int) (256 * k));
+            }
+            g.setColor(talking ? GREEN_DARK : new Color(0x2E2E2E)); g.fillOval(cx - d / 2, cy - d / 2, d, d);
+            String big = talking ? "TRANSMITTING" : "TAP & HOLD", small = talking ? "release to stop" : "to talk (or hold Space)";
+            g.setColor(talking ? GREEN : FG); g.setFont(getFont().deriveFont(Font.BOLD, (float) ((talking ? 21 : 25) * Math.max(0.7, k))));
+            FontMetrics fm = g.getFontMetrics(); g.drawString(big, cx - fm.stringWidth(big) / 2, cy + 2);
+            boolean tiny = k < 0.7;
+            if (!tiny) { g.setColor(DIM); g.setFont(getFont().deriveFont(Font.PLAIN, 12f)); fm = g.getFontMetrics(); g.drawString(small, cx - fm.stringWidth(small) / 2, cy + (int) (26 * k)); }
             g.dispose();
         }
     }

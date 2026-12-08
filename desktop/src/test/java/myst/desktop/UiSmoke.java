@@ -47,8 +47,19 @@ public final class UiSmoke {
         });
         Thread.sleep(500);
         shot(w[0], out + "/1-main.png");
+        java.awt.Component pb = null; for (java.awt.Component x : all(w[0])) if (x.getClass().getSimpleName().equals("PttButton")) pb = x;
+        final java.awt.Component ptt = pb;
+        SwingUtilities.invokeAndWait(() -> { for (java.awt.event.MouseListener ml : ptt.getMouseListeners()) ml.mousePressed(new java.awt.event.MouseEvent(ptt, 0, 0, 0, 5, 5, 1, false, java.awt.event.MouseEvent.BUTTON1)); });
+        Thread.sleep(600);
+        shot(w[0], out + "/1b-talking.png");
+        SwingUtilities.invokeAndWait(() -> { for (java.awt.event.MouseListener ml : ptt.getMouseListeners()) ml.mouseReleased(new java.awt.event.MouseEvent(ptt, 0, 0, 0, 5, 5, 1, false, java.awt.event.MouseEvent.BUTTON1)); });
+        SwingUtilities.invokeAndWait(() -> w[0].openDrawer());
+        Thread.sleep(500);
+        for (java.awt.Window dw : java.awt.Window.getWindows()) if (dw instanceof JDialog && dw.isShowing()) {
+            BufferedImage di = new BufferedImage(dw.getWidth(), dw.getHeight(), BufferedImage.TYPE_INT_RGB); SwingUtilities.invokeAndWait(() -> dw.paint(di.getGraphics())); ImageIO.write(di, "png", new File(out + "/1c-drawer.png")); SwingUtilities.invokeAndWait(dw::dispose);
+        }
         A.sendChat("meet at the bridge at 6"); B.sendChat("on my way");
-        SwingUtilities.invokeAndWait(() -> { for (JButton b : buttons(w[0])) if (b.getText().startsWith("CHAT")) b.doClick(); for (JButton b : buttons(w[1])) if (b.getText().startsWith("CHAT")) b.doClick(); });
+        SwingUtilities.invokeAndWait(() -> { for (JButton b : buttons(w[0])) if (b.getText().startsWith("OPEN CHAT")) b.doClick(); for (JButton b : buttons(w[1])) if (b.getText().startsWith("OPEN CHAT")) b.doClick(); });
         Thread.sleep(1200);
         shot(w[0], out + "/2-chat-A.png"); shot(w[1], out + "/3-chat-B.png");
         SwingUtilities.invokeAndWait(() -> A.setRelayMode(true));
@@ -56,6 +67,12 @@ public final class UiSmoke {
         shot(w[0], out + "/4-relay.png");
         System.out.println("done");
         System.exit(0);
+    }
+
+    static List<java.awt.Component> all(java.awt.Container c) {
+        List<java.awt.Component> r = new ArrayList<>();
+        for (java.awt.Component x : c.getComponents()) { r.add(x); if (x instanceof java.awt.Container) r.addAll(all((java.awt.Container) x)); }
+        return r;
     }
 
     static List<JButton> buttons(java.awt.Container c) {
