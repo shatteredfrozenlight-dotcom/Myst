@@ -14,8 +14,10 @@ import myst.session.MystSession;
 
 /** Push-to-talk is the main screen; chat slides open from the bottom; everything else lives in the side drawer (like the Android app). */
 final class MainWindow extends JFrame {
-    static final Color BG = new Color(0x0A0A0A), PANEL = new Color(0x161616), FG = new Color(0xEDEDED), DIM = new Color(0x9A9A9A),
-        GREEN = new Color(0x7CFC00), GREEN_DARK = new Color(0x183A0E), RED = new Color(0xB00020), WARN = new Color(0xFFD54F), BTN = new Color(0x262626), LINE = new Color(0x3A3A3A);
+    // Colours read from the Android app: dark navy surfaces, sky-blue accent, red transmit, green "someone is speaking".
+    static final Color BG = new Color(0x07080D), BAR = new Color(0x13151E), PANEL = new Color(0x13151E), SHEET2 = new Color(0x10121A), FG = Color.WHITE, DIM = new Color(0x94A3B8),
+        ACCENT = new Color(0x38BDF8), GREEN = new Color(0x7CFC00), SPEAK = new Color(0x00FF66), RED = new Color(0xE11D48), DANGER = new Color(0xFF6B6B), WARN = new Color(0xFBBF24),
+        BTN = new Color(0x181822), PTT_IDLE = new Color(0x181822), LINE = new Color(0x27272A);
     static final Font MONO = new Font(Font.MONOSPACED, Font.PLAIN, 12);
 
     private final MystSession s;
@@ -40,7 +42,7 @@ final class MainWindow extends JFrame {
     private final Timer ticker;
 
     MainWindow(MystSession session, DesktopRuntime runtime, String voiceMode) {
-        super("Myst 1.1");
+        super("Myst 1.2");
         this.s = session; this.runtime = runtime; this.voiceMode = voiceMode;
         setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
         addWindowListener(new WindowAdapter() { @Override public void windowClosing(WindowEvent e) { quit(); } });
@@ -52,7 +54,7 @@ final class MainWindow extends JFrame {
         setSize(Math.min(430, area.width), Math.min(780, area.height - 40));
 
         sub.setFont(MONO);
-        JPanel head = new JPanel(new BorderLayout(14, 0)); head.setOpaque(false); head.setBorder(new EmptyBorder(18, 18, 6, 16));
+        JPanel head = new JPanel(new BorderLayout(14, 0)); head.setBackground(BAR); head.setBorder(new EmptyBorder(14, 18, 12, 16));
         Hamburger burger = new Hamburger(); burger.addMouseListener(new MouseAdapter() { @Override public void mouseClicked(MouseEvent e) { openDrawer(); } });
         JPanel names = new JPanel(); names.setOpaque(false); names.setLayout(new BoxLayout(names, BoxLayout.Y_AXIS)); names.add(title); names.add(Box.createVerticalStrut(2)); names.add(sub);
         JPanel bw = new JPanel(new GridBagLayout()); bw.setOpaque(false); bw.add(burger);
@@ -84,8 +86,8 @@ final class MainWindow extends JFrame {
         };
         handle.setBackground(PANEL); handle.setPreferredSize(new Dimension(100, 20));
         JPanel send = new JPanel(new BorderLayout(10, 0)); send.setOpaque(false); send.setBorder(new EmptyBorder(8, 16, 14, 16));
-        JButton sendBtn = button("Send");
-        input.setBackground(BTN); input.setForeground(FG); input.setCaretColor(FG); input.setBorder(new EmptyBorder(10, 12, 10, 12));
+        JButton sendBtn = button("Send"); sendBtn.setBackground(ACCENT); sendBtn.setForeground(BG);
+        input.setBackground(BG); input.setForeground(FG); input.setCaretColor(FG); input.setBorder(new EmptyBorder(10, 12, 10, 12));
         send.add(input, BorderLayout.CENTER); send.add(sendBtn, BorderLayout.EAST);
         JPanel top = new JPanel(new BorderLayout()); top.setOpaque(false); top.add(rule, BorderLayout.NORTH); top.add(chatNote, BorderLayout.SOUTH);
         JPanel sheetTop = new JPanel(new BorderLayout()); sheetTop.setOpaque(false); sheetTop.add(handle, BorderLayout.NORTH); sheetTop.add(top, BorderLayout.CENTER);
@@ -132,8 +134,8 @@ final class MainWindow extends JFrame {
     void openDrawer() {
         if (drawer != null && drawer.isShowing()) return;
         JDialog d = new JDialog(this); d.setUndecorated(true); drawer = d;
-        JPanel p = new JPanel(); p.setLayout(new BoxLayout(p, BoxLayout.Y_AXIS)); p.setBackground(PANEL); p.setBorder(new EmptyBorder(26, 22, 14, 22));
-        JLabel app = label("MYST", 26, FG, true); app.setAlignmentX(LEFT_ALIGNMENT);
+        JPanel p = new JPanel(); p.setLayout(new BoxLayout(p, BoxLayout.Y_AXIS)); p.setBackground(SHEET2); p.setBorder(new EmptyBorder(26, 22, 14, 22));
+        JLabel app = label("MYST", 26, ACCENT, true); app.setAlignmentX(LEFT_ALIGNMENT);
         JLabel id = label("ID: " + MystIdentity.pretty(s.fingerprint()).substring(0, 19), 11, DIM, false); id.setFont(MONO.deriveFont(11f)); id.setAlignmentX(LEFT_ALIGNMENT);
         p.add(app); p.add(Box.createVerticalStrut(4)); p.add(id); p.add(Box.createVerticalStrut(22));
         p.add(section("CHANNEL"));
@@ -164,8 +166,8 @@ final class MainWindow extends JFrame {
     /** HOLD TO WIPE: has to be held for 1.5 seconds so it cannot be pressed by accident. */
     private JComponent holdToWipe() {
         JButton b = new JButton("HOLD TO WIPE"); b.setHorizontalAlignment(SwingConstants.LEFT); b.setContentAreaFilled(false); b.setOpaque(false); b.setFocusPainted(false); b.setFocusable(false);
-        b.setForeground(new Color(0xFF6B6B)); b.setFont(b.getFont().deriveFont(Font.BOLD, 15f));
-        b.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, new Color(0x262626)), new EmptyBorder(11, 0, 11, 0)));
+        b.setForeground(DANGER); b.setFont(b.getFont().deriveFont(Font.BOLD, 15f));
+        b.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, LINE), new EmptyBorder(11, 0, 11, 0)));
         b.setAlignmentX(LEFT_ALIGNMENT); b.setMaximumSize(new Dimension(Integer.MAX_VALUE, 46)); b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         Timer t = new Timer(1500, e -> { s.panicWipe(); b.setText("WIPED"); refresh(); });
         t.setRepeats(false);
@@ -180,7 +182,7 @@ final class MainWindow extends JFrame {
     private JComponent item(String text, Runnable action) {
         JButton b = new JButton(text); b.setHorizontalAlignment(SwingConstants.LEFT); b.setContentAreaFilled(false); b.setOpaque(false); b.setFocusPainted(false); b.setFocusable(false);
         b.setForeground(FG); b.setFont(b.getFont().deriveFont(Font.PLAIN, 15f));
-        b.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, new Color(0x262626)), new EmptyBorder(11, 0, 11, 0)));
+        b.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, LINE), new EmptyBorder(11, 0, 11, 0)));
         b.setAlignmentX(LEFT_ALIGNMENT); b.setMaximumSize(new Dimension(Integer.MAX_VALUE, 46)); b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         b.addActionListener(e -> { if (drawer != null) drawer.dispose(); SwingUtilities.invokeLater(action); });
         return b;
@@ -231,7 +233,7 @@ final class MainWindow extends JFrame {
     void refresh() {
         boolean relay = s.relayMode();
         title.setText(s.channelName());
-        sub.setText("ID " + MystIdentity.pretty(s.fingerprint()).substring(0, 19) + " · " + s.nearby() + " nearby · LAN");
+        sub.setText("<html>ID " + MystIdentity.pretty(s.fingerprint()).substring(0, 19) + " · <font color='#38BDF8'>" + s.nearby() + " nearby</font> · LAN</html>");
         center.getComponent(0).setVisible(!relay); relayPanel.setVisible(relay);
         chatBtn.setEnabled(!relay);
         int unread = 0; for (EphemeralMessageStore.Message m : s.store.snapshot()) if (m.from.equals("someone")) unread++;
@@ -240,7 +242,7 @@ final class MainWindow extends JFrame {
 
         boolean speaking = s.floor.state().kind == FloorControl.Kind.RECEIVING;
         status.setText(speaking ? "● someone is speaking" : !problem.isEmpty() ? problem : " ");
-        status.setForeground(speaking ? GREEN : WARN);
+        status.setForeground(speaking ? SPEAK : WARN);
         String bid = s.lastBurstId();
         MystSession.Delivery d = bid == null ? null : s.deliveryOf(bid);
         boolean live = talking || speaking;
@@ -258,8 +260,8 @@ final class MainWindow extends JFrame {
                 String ticks = dl == null ? "" : dl.read > 0 ? "✓✓ read" : dl.received > 0 ? "✓✓ received" : "✓ sent";
                 String timer = left >= 0 ? ((left + 999) / 1000 + "s") : "";
                 String meta = (ticks.isEmpty() || timer.isEmpty()) ? ticks + timer : ticks + " · " + timer;
-                String col = m.from.equals("me") ? "#EDEDED" : "#7CFC00";
-                JLabel l = label("<html><div style='width:340px'><span style='color:" + col + "'>" + escape(m.from + ": " + m.text) + "</span> <span style='color:#9A9A9A;font-size:9px'>"
+                String col = m.from.equals("me") ? "#FFFFFF" : "#7CFC00";
+                JLabel l = label("<html><div style='width:340px'><span style='color:" + col + "'>" + escape(m.from + ": " + m.text) + "</span> <span style='color:#94A3B8;font-size:9px'>"
                     + (meta.isEmpty() ? "" : "&nbsp;" + escape(meta)) + "</span></div></html>", 14, FG, false);
                 l.setFont(MONO.deriveFont(14f)); l.setBorder(new EmptyBorder(4, 16, 4, 16));
                 msgList.add(l);
@@ -280,11 +282,11 @@ final class MainWindow extends JFrame {
         b.setContentAreaFilled(true); b.setOpaque(true); return b;
     }
 
-    /** A flat button with a thin outline, like OPEN CHAT on the phone. */
+    /** The wide accent-coloured button, like OPEN CHAT on the phone. */
     static JButton outlineButton(String t) {
-        JButton b = new JButton(t); b.setForeground(FG); b.setFont(b.getFont().deriveFont(Font.BOLD, 14f)); b.setFocusPainted(false); b.setFocusable(false);
-        b.setContentAreaFilled(false); b.setOpaque(false);
-        b.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(LINE, 1, true), new EmptyBorder(14, 14, 14, 14)));
+        JButton b = new JButton(t); b.setForeground(BG); b.setBackground(ACCENT); b.setFont(b.getFont().deriveFont(Font.BOLD, 14f)); b.setFocusPainted(false); b.setFocusable(false);
+        b.setContentAreaFilled(true); b.setOpaque(true);
+        b.setBorder(new EmptyBorder(15, 14, 15, 14));
         b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         return b;
     }
@@ -312,15 +314,16 @@ final class MainWindow extends JFrame {
             int w = getWidth(), h = getHeight(), cx = w / 2, cy = h / 2;
             double k = Math.min(w, h) / 300.0; int d = (int) (230 * k);
             if (talking) {
-                g.setColor(new Color(0x7C, 0xFC, 0x00, 18)); g.fillOval(cx - (int) (144 * k), cy - (int) (144 * k), (int) (288 * k), (int) (288 * k));
-                g.setColor(new Color(0x7C, 0xFC, 0x00, 28)); g.fillOval(cx - (int) (128 * k), cy - (int) (128 * k), (int) (256 * k), (int) (256 * k));
+                g.setColor(new Color(0xE1, 0x1D, 0x48, 40)); g.fillOval(cx - (int) (144 * k), cy - (int) (144 * k), (int) (288 * k), (int) (288 * k));
+                g.setColor(new Color(0xE1, 0x1D, 0x48, 70)); g.fillOval(cx - (int) (128 * k), cy - (int) (128 * k), (int) (256 * k), (int) (256 * k));
             }
-            g.setColor(talking ? GREEN_DARK : new Color(0x2E2E2E)); g.fillOval(cx - d / 2, cy - d / 2, d, d);
+            g.setColor(talking ? RED : PTT_IDLE); g.fillOval(cx - d / 2, cy - d / 2, d, d);
+            if (!talking) { g.setColor(LINE); g.setStroke(new BasicStroke(2f)); g.drawOval(cx - d / 2, cy - d / 2, d, d); }
             String big = talking ? "TRANSMITTING" : "PUSH TO TALK", small = talking ? "" : "Hold & speak";
-            g.setColor(talking ? GREEN : FG); g.setFont(getFont().deriveFont(Font.BOLD, (float) ((talking ? 21 : 22) * Math.max(0.7, k))));
+            g.setColor(FG); g.setFont(getFont().deriveFont(Font.BOLD, (float) ((talking ? 21 : 22) * Math.max(0.7, k))));
             FontMetrics fm = g.getFontMetrics(); g.drawString(big, cx - fm.stringWidth(big) / 2, cy + 2);
             boolean tiny = k < 0.7;
-            if (!tiny && !small.isEmpty()) { g.setColor(DIM); g.setFont(getFont().deriveFont(Font.PLAIN, 12f)); fm = g.getFontMetrics(); g.drawString(small, cx - fm.stringWidth(small) / 2, cy + (int) (26 * k)); }
+            if (!tiny && !small.isEmpty()) { g.setColor(talking ? FG : DIM); g.setFont(getFont().deriveFont(Font.PLAIN, 12f)); fm = g.getFontMetrics(); g.drawString(small, cx - fm.stringWidth(small) / 2, cy + (int) (26 * k)); }
             g.dispose();
         }
     }
