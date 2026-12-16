@@ -27,7 +27,7 @@ public final class Main {
             }
         }
         try { UIManager.setLookAndFeel(UIManager.getCrossPlatformLookAndFeelClassName()); } catch (Exception ignored) { }
-        UIManager.put("OptionPane.background", MainWindow.PANEL); UIManager.put("Panel.background", MainWindow.PANEL);
+        UIManager.put("OptionPane.background", MainWindow.DIALOG); UIManager.put("Panel.background", MainWindow.DIALOG);
         UIManager.put("OptionPane.messageForeground", MainWindow.FG); UIManager.put("Label.foreground", MainWindow.FG);
 
         final Path vaultFile = dir.resolve("vault.bin");
@@ -82,6 +82,8 @@ public final class Main {
     }
 
     static Path defaultDir() {
+        String app = System.getenv("APPDATA");
+        if (System.getProperty("os.name", "").toLowerCase().contains("win") && app != null && !app.isEmpty()) return Paths.get(app, "Myst");
         String x = System.getenv("XDG_DATA_HOME");
         Path base = x != null && !x.isEmpty() ? Paths.get(x) : Paths.get(System.getProperty("user.home"), ".local", "share");
         return base.resolve("myst");

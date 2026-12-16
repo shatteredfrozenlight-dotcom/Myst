@@ -51,7 +51,7 @@ final class Dialogs {
 
     static void people(Frame owner, MystSession s, java.util.function.Predicate<String> addDevice) {
         JDialog d = new JDialog(owner, "People", true);
-        JPanel root = new JPanel(); root.setLayout(new BoxLayout(root, BoxLayout.Y_AXIS)); root.setBorder(new EmptyBorder(14, 14, 14, 14)); root.setBackground(MainWindow.PANEL);
+        JPanel root = new JPanel(); root.setLayout(new BoxLayout(root, BoxLayout.Y_AXIS)); root.setBorder(new EmptyBorder(14, 14, 14, 14)); root.setBackground(MainWindow.SHEET);
         Runnable[] rebuild = new Runnable[1];
         rebuild[0] = () -> {
             root.removeAll();
